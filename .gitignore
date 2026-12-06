@@ -4,7 +4,7 @@
 dist/
 node_modules/
 /public/
-# Your own IDs live here; copy wrangler.example.jsonc to start.
-wrangler.jsonc
+# Your own IDs; scripts use it instead of wrangler.jsonc when present.
+wrangler.local.jsonc
 docs/PLAN-*
 !.dev.vars.example

@@ -1,5 +1,5 @@
 {
-  // Copy to wrangler.jsonc and fill in your own values. Secrets are NOT set here (see README).
+  // Shared config. For your own deploy, either edit this or copy it to wrangler.local.jsonc (git-ignored, used automatically).
   "name": "social-scheduler",
   "main": "src/worker.js",
   "compatibility_date": "2026-08-20",
@@ -20,7 +20,7 @@
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "social-scheduler", "database_id": "YOUR_D1_ID" }
+    { "binding": "DB", "database_name": "social-scheduler", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-scheduler-media" }]
 }

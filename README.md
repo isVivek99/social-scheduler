@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/isVivek99/social-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/isVivek99/social-scheduler/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) ![Cloudflare Workers](https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-F38020)
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/isVivek99/social-scheduler)
+
 **Self-hosted reel scheduler: post once, publish to Instagram, Facebook and YouTube Shorts from your own free Cloudflare account.**
 
 ![Dashboard: schedule form, upcoming posts and calendar](docs/dashboard.png)
@@ -45,7 +47,6 @@ You only need the platforms you plan to use.
 
 ```sh
 pnpm install
-cp wrangler.example.jsonc wrangler.jsonc
 pnpm db:local
 pnpm dev
 ```
@@ -57,7 +58,7 @@ Open the address Wrangler prints. Local mode uses a local database and storage a
 1. Create the database and note its ID: `pnpm exec wrangler d1 create social-scheduler`
 2. Create the bucket: `pnpm exec wrangler r2 bucket create social-scheduler-media`
 3. In the R2 dashboard, turn on a public `r2.dev` address (or attach a custom domain) for that bucket. Instagram downloads the video from this address, so it must be public HTTPS.
-4. Edit `wrangler.jsonc`: set `database_id` and `MEDIA_BASE_URL`.
+4. Edit `wrangler.jsonc` (or a git-ignored copy named `wrangler.local.jsonc`, which the scripts use when present): add `"database_id"` to the DB binding and set `MEDIA_BASE_URL`.
 5. Apply the schema: `pnpm exec wrangler d1 migrations apply DB --remote`
 
 ## 3. Protect the dashboard with Cloudflare Access
