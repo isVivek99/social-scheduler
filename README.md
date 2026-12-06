@@ -14,13 +14,13 @@ A single-owner reel scheduler that runs on Cloudflare (Worker, D1, R2). Upload a
 - Facebook Page Reels (two Pages)
 - YouTube Shorts
 
-It also has optional comment-to-DM auto-replies for Instagram: someone comments a keyword, gets a public reply and a DM with your link, optionally only after they follow you.
+Want comment-to-DM replies on Instagram? That lives in its own project: [ig-autodm](https://github.com/isVivek99/ig-autodm).
 
 The dashboard sits behind Cloudflare Access, so only you can open it. There is no multi-user support.
 
 ## Why this exists
 
-Tools like Buffer and Later charge per account and keep your tokens. This runs in your own Cloudflare account, costs close to nothing on the free tier, publishes full-size video, and adds comment-to-DM replies on Instagram.
+Tools like Buffer and Later charge per account and keep your tokens. This runs in your own Cloudflare account, costs close to nothing on the free tier, and publishes full-size video.
 
 ## How it works
 
@@ -28,9 +28,8 @@ Tools like Buffer and Later charge per account and keep your tokens. This runs i
 
 Full explanation with a worked example: [docs/backend-architecture.html](docs/backend-architecture.html) (download and open in a browser).
 
-- `src/worker.js`: HTTP API, Access sign-in check, uploads to R2, the Instagram webhook.
+- `src/worker.js`: HTTP API, Access sign-in check, uploads to R2.
 - `src/publish.js`: one adapter per platform. A cron runs every minute and moves each delivery through its stages (`queued`, `uploading`, `processing`, `published`).
-- `src/autodm.js`: webhook verification, keyword matching, the DM queue (3 per minute) and the follow check.
 - `ui/`: the React dashboard. It builds into `public/`, which the Worker serves.
 - `migrations/`: D1 schema. `scripts/schedule.mjs`: command-line scheduling.
 
@@ -65,7 +64,6 @@ Open the address Wrangler prints. Local mode uses a local database and storage a
 
 1. In Cloudflare Zero Trust, add a self-hosted application for your Worker address with an Allow policy for your email.
 2. Copy the application's Audience tag into `ACCESS_AUD` and your team address (`https://<team>.cloudflareaccess.com`) into `ACCESS_ISSUER` in `wrangler.jsonc`.
-3. Only if you use auto-DM: add a Bypass policy for the paths `/webhook/instagram` and `/privacy`. Meta's servers must reach them without signing in. The Worker still verifies Meta's request signature.
 
 ## 4. Deploy
 
@@ -94,15 +92,6 @@ Second account (optional): set `INSTAGRAM_ID2` and `FACEBOOK_PAGE_ID2` in `wrang
 3. Set the secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`.
 
 Note: videos from a new, unverified Google project may be locked to private by YouTube. Check your first scheduled upload.
-
-### Comment-to-DM auto-reply (optional)
-
-1. Set the secrets `META_APP_SECRET`, `META_WEBHOOK_TOKEN` (any long random string you choose) and `META_IG_USER_TOKEN` (a system-user token for the same Meta app, used for replies and DMs).
-2. In the Meta app, add the webhook callback `https://<your-worker>/webhook/instagram` with your `META_WEBHOOK_TOKEN` as the verify token, and subscribe to `comments`. The app must be in Live mode.
-3. When you schedule a post, fill in the auto-DM box: keyword, public reply, DM text and link.
-4. Edit `ui/public/privacy.html` for your own name and contact. Meta needs a privacy policy URL (`/privacy`).
-
-Limit: with Standard Access, button taps only reach people who have a role on your Meta app. The "follow first" gate for the public needs Meta App Review (Advanced Access). Without it, send the link in the first message.
 
 ## Local secrets
 

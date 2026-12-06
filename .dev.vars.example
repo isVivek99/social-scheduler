@@ -5,10 +5,6 @@
 META_PAGE_TOKEN=
 # Second account (optional)
 META_PAGE_TOKEN2=
-# Auto-DM (optional)
-META_IG_USER_TOKEN=
-META_APP_SECRET=
-META_WEBHOOK_TOKEN=
 # YouTube (optional)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

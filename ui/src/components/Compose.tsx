@@ -24,9 +24,6 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState('');
   const [scheduled, setScheduled] = useState(inOneHour);
-  const [dmOn, setDmOn] = useState(false);
-  const [dm, setDm] = useState({ keyword: '', replies: '', message: '', link: '', gate: false });
-  const setField = (k: keyof typeof dm, v: string | boolean) => setDm((d) => ({ ...d, [k]: v }));
   useEffect(() => {
     if (!day) return;
     const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9); // 9am; today or past falls back to +1h
@@ -78,11 +75,10 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
     try {
       const v = await upload(video);
       const c = cover ? await upload(cover) : null;
-      await api('/api/posts', 'POST', { id: id.current, platforms: platforms.map((p) => (second ? p + '2' : p)), scheduled: when.toISOString(), title, caption, description, tags, video: v, cover: c, dm: dmOn && !second && platforms.includes('instagram') ? dm : undefined });
+      await api('/api/posts', 'POST', { id: id.current, platforms: platforms.map((p) => (second ? p + '2' : p)), scheduled: when.toISOString(), title, caption, description, tags, video: v, cover: c });
       id.current = crypto.randomUUID();
       toast.success('Post added to the calendar');
       setVideo(null); setCover(null); setTitle(''); setCaption(''); setDescription(''); setTags('');
-      setDmOn(false); setDm({ keyword: '', replies: '', message: '', link: '', gate: false });
       setPlatforms(second ? ['instagram'] : ['facebook']); setScheduled(inOneHour());
       onScheduled(when);
     } catch (err) {
@@ -189,39 +185,6 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
                   <Input id="tags" maxLength={450} value={tags} onChange={(e) => setTags(e.target.value)} />
                 </div>
               </>
-            )}
-
-            {!second && platforms.includes('instagram') && (config?.autodm || config?.preview) && (
-              <div className="space-y-3 rounded-lg border p-3">
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <Checkbox checked={dmOn} onCheckedChange={(v) => setDmOn(v === true)} />
-                  Auto-DM people who comment
-                </label>
-                {dmOn && (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="dm-keyword">Trigger word <span className="text-muted-foreground">(blank = any comment)</span></Label>
-                      <Input id="dm-keyword" maxLength={30} value={dm.keyword} onChange={(e) => setField('keyword', e.target.value)} placeholder="PORT" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="dm-message">DM message</Label>
-                      <Textarea id="dm-message" required maxLength={600} value={dm.message} onChange={(e) => setField('message', e.target.value)} placeholder="Here's the repo you asked for" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="dm-link">Link (https)</Label>
-                      <Input id="dm-link" type="url" value={dm.link} onChange={(e) => setField('link', e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="dm-replies">Public replies <span className="text-muted-foreground">(one per line, one is picked at random)</span></Label>
-                      <Textarea id="dm-replies" value={dm.replies} onChange={(e) => setField('replies', e.target.value)} placeholder={'Sent, check your DMs 📩\nDM on the way 🚀'} />
-                    </div>
-                    <label className="flex items-center gap-2 text-sm">
-                      <Checkbox checked={dm.gate} onCheckedChange={(v) => setField('gate', v === true)} />
-                      Ask people to follow first (skipped if they already follow)
-                    </label>
-                  </>
-                )}
-              </div>
             )}
 
             <div className="space-y-2">

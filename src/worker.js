@@ -1,6 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { runQueue, configured, account } from './publish.js';
-import { webhook, runDMs, validDM, autodmConfigured, subscribe } from './autodm.js';
 
 const chunk = 16 * 1024 * 1024;
 const platforms = ['instagram', 'facebook', 'youtube', 'instagram2', 'facebook2'];
@@ -135,11 +134,6 @@ async function schedule(request, env) {
     check(cover && cover.size <= 2 * 1024 ** 2, 'Cover is missing or too large.');
   }
   const selected = [...new Set(p.platforms)];
-  const dm = selected.includes('instagram') ? validDM(p.dm) : null;
-  check(
-    !dm || env.LOCAL_PREVIEW === '1' || autodmConfigured(env),
-    'Set up the Meta webhook secrets before using auto-DM.',
-  );
   check(
     env.LOCAL_PREVIEW === '1' || selected.every((x) => configured(env, x)),
     'Connect each selected destination before scheduling.',
@@ -157,13 +151,6 @@ async function schedule(request, env) {
       p.cover || null,
       new Date(when).toISOString(),
     ),
-    ...(dm
-      ? [
-          env.DB.prepare(
-            'INSERT INTO autodm(post_id,keyword,replies,message,link,gate) VALUES(?,?,?,?,?,?)',
-          ).bind(p.id, dm.keyword, dm.replies, dm.message, dm.link, dm.gate),
-        ]
-      : []),
     ...selected.map((x) =>
       env.DB.prepare('INSERT INTO deliveries(post_id,platform,next_run) VALUES(?,?,?)').bind(
         p.id,
@@ -207,7 +194,6 @@ async function manage(request, env, id) {
     return { id };
   }
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM autodm WHERE post_id=?').bind(id),
     env.DB.prepare('DELETE FROM deliveries WHERE post_id=?').bind(id),
     env.DB.prepare('DELETE FROM posts WHERE id=?').bind(id),
   ]);
@@ -216,12 +202,8 @@ async function manage(request, env, id) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
-    // Meta calls this without an Access login; it is authenticated by its signature instead.
-    if (url.pathname === '/webhook/instagram') return webhook(request, env, ctx);
-    // Public page Meta requires for app review; it holds no private data.
-    if (url.pathname === '/privacy' && request.method === 'GET') return env.ASSETS.fetch(request);
     if (!(await authorized(request, env)))
       return new Response('Sign in through Cloudflare Access.', { status: 403 });
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
@@ -270,12 +252,9 @@ export default {
         data = {
           preview: env.LOCAL_PREVIEW === '1',
           connected: platforms.filter((x) => configured(env, x)),
-          autodm: autodmConfigured(env),
         };
       } else if (url.pathname === '/api/accounts' && request.method === 'GET') {
         data = await accounts(env);
-      } else if (url.pathname === '/api/autodm/subscribe' && request.method === 'GET') {
-        data = await subscribe(env);
       } else if (url.pathname === '/api/posts' && request.method === 'POST') {
         data = await schedule(request, env);
       } else if (url.pathname.startsWith('/api/uploads')) {
@@ -291,6 +270,6 @@ export default {
     }
   },
   async scheduled(_, env) {
-    if (env.LOCAL_PREVIEW !== '1') await Promise.allSettled([runQueue(env), runDMs(env)]);
+    if (env.LOCAL_PREVIEW !== '1') await runQueue(env);
   },
 };

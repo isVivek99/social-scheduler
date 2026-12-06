@@ -1,6 +1,6 @@
 export type Row = { id: string; title: string; caption: string; media: number; cover: number; scheduled: string; platform: string; stage: string; error: string | null; ref: string | null; link: string | null };
 export type Account = { platform: string; username: string | null; picture: string | null };
-export type Config = { preview: boolean; connected: string[]; autodm?: boolean };
+export type Config = { preview: boolean; connected: string[] };
 export type Post = {
   id: string;
   title: string;

@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
-import { createHmac } from 'node:crypto';
 import { runQueue } from '../src/publish.js';
-import { matches, runDMs } from '../src/autodm.js';
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['0001_queue.sql', '0002_autodm.sql', '0003_webhook_log.sql'])
+  for (const file of ['0001_queue.sql'])
     sqlite.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
   const prepare = (sql, params = []) => ({
     bind: (...args) => prepare(sql, args),
@@ -328,95 +326,4 @@ test('retry, reschedule and cancel only touch the right deliveries', async () =>
   assert.equal(env.DB.prepare('SELECT count(*) n FROM deliveries').first().n, 0);
   assert.deepEqual(removed, [post.video, post.cover]);
   assert.equal((await worker.fetch(request(url, 'DELETE'), env)).status, 400);
-});
-
-test('auto-DM matches whole words only', () => {
-  assert.ok(matches('port', 'Port please!'));
-  assert.ok(matches('PORT', 'send me the port'));
-  assert.ok(!matches('port', 'support'));
-  assert.ok(matches('', 'anything'));
-});
-async function dmFixture(gate) {
-  const { env, post } = fixture();
-  Object.assign(env, {
-    META_IG_USER_TOKEN: 't',
-    INSTAGRAM_ID: 'IG1',
-    META_APP_SECRET: 's',
-    META_WEBHOOK_TOKEN: 'v',
-  });
-  post.platforms = ['instagram'];
-  post.dm = { keyword: 'port', replies: 'Sent!', message: 'Here', link: 'https://example.com/x', gate };
-  assert.equal((await worker.fetch(request('/api/posts', 'POST', post), env)).status, 200);
-  env.DB.prepare("UPDATE deliveries SET stage='published',state='{\"id\":\"M1\"}'").run();
-  const hook = (body, secret = 's') => {
-    const raw = JSON.stringify(body);
-    return worker.fetch(
-      new Request(origin + '/webhook/instagram', {
-        method: 'POST',
-        body: raw,
-        headers: { 'x-hub-signature-256': 'sha256=' + createHmac('sha256', secret).update(raw).digest('hex') },
-      }),
-      env,
-      { waitUntil: (p) => p },
-    );
-  };
-  const comment = (id, from, text = 'PORT', extra = {}) => ({
-    entry: [{ changes: [{ field: 'comments', value: { id, from: { id: from }, media: { id: 'M1' }, text, ...extra } }] }],
-  });
-  return { env, hook, comment };
-}
-function graph(follow) {
-  const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push({ url: String(url), body: init?.body && JSON.parse(init.body) });
-    return Response.json(String(url).includes('is_user_follow_business') ? { is_user_follow_business: follow } : { id: 'x' });
-  };
-  return calls;
-}
-test('webhook rejects bad signatures and ignores non-matching, own and reply comments', async () => {
-  const { env, hook, comment } = await dmFixture(false);
-  assert.equal((await hook(comment('c0', 'U1'), 'wrong')).status, 403);
-  await hook(comment('c1', 'U1', 'nice reel'));
-  await hook(comment('c2', 'IG1'));
-  await hook(comment('c3', 'U2', 'PORT', { parent_id: 'c1' }));
-  assert.equal(env.DB.prepare('SELECT * FROM dm_jobs').all().results.length, 0);
-  const notes = env.DB.prepare('SELECT note FROM webhook_log').all().results.map((x) => x.note).join('|');
-  assert.match(notes, /bad signature/);
-  assert.match(notes, /keyword not found/);
-  assert.match(notes, /our own account/);
-  assert.match(notes, /reply to a comment/);
-});
-test('one DM per person, sent privately, then a public reply', async () => {
-  const { env, hook, comment } = await dmFixture(false);
-  await hook(comment('c1', 'U1'));
-  await hook(comment('c2', 'U1', 'port again'));
-  assert.equal(env.DB.prepare('SELECT * FROM dm_jobs').all().results.length, 1);
-  const calls = graph(null);
-  await runDMs(env);
-  await runDMs(env);
-  assert.equal(calls.length, 2);
-  assert.deepEqual(calls[0].body, { recipient: { comment_id: 'c1' }, message: { text: 'Here\nhttps://example.com/x' } });
-  assert.ok(calls[1].url.endsWith('/c1/replies'));
-  assert.equal(env.DB.prepare('SELECT stage FROM dm_jobs').first().stage, 'sent');
-});
-test('follow gate holds every commenter until they tap, then checks the follow', async () => {
-  const { env, hook, comment } = await dmFixture(true);
-  await hook(comment('c2', 'U2'));
-  graph(false);
-  await runDMs(env);
-  assert.equal(env.DB.prepare("SELECT stage FROM dm_jobs WHERE comment_id='c2'").first().stage, 'gated');
-  const tap = { entry: [{ messaging: [{ sender: { id: 'U2' }, postback: { payload: 'follow:c2' } }] }] };
-  await hook(tap);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(env.DB.prepare("SELECT stage FROM dm_jobs WHERE comment_id='c2'").first().stage, 'gated'); // still not following
-  graph(true);
-  await hook(tap);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(env.DB.prepare("SELECT stage FROM dm_jobs WHERE comment_id='c2'").first().stage, 'sent');
-});
-
-test('the privacy page is public but the API is not', async () => {
-  const env = { ASSETS: { fetch: async () => new Response('policy') } };
-  assert.equal((await worker.fetch(new Request(origin + '/privacy'), env)).status, 200);
-  assert.equal((await worker.fetch(new Request(origin + '/api/posts'), env)).status, 403);
 });
