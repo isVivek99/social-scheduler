@@ -2,49 +2,64 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkipTheSub · Scheduler architecture</title>
+<title>Social Scheduler · Architecture</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0d171d;color:#ecf4f5;font:16px/1.6 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:48px 22px}h1{font-size:clamp(32px,6vw,56px);line-height:1.1;margin:8px 0 16px;letter-spacing:-.045em}h2{margin-top:0}p{margin:0 0 12px}header p,small,.hint{color:#abc0c8}.brand{color:#84edcf;font-weight:700}.panel{margin-top:24px;padding:clamp(15px,3vw,28px);border:1px solid #314751;background:#13232c;border-radius:18px}.diagram{display:grid;gap:10px;text-align:center}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.providers{grid-template-columns:repeat(3,minmax(0,1fr))}.card{background:#1a303b;padding:12px;border:1px solid #3b5763;border-radius:10px}.card strong,small{display:block}.worker{border-color:#53ad97;background:#173b37}.edge{color:#84edcf;font-size:14px}.edge span{display:block;font-size:23px;line-height:1}.timing{color:#ffcd9c}ol{padding-left:24px;margin-bottom:0}li{padding:6px 0 10px 8px}details{margin-top:20px}summary{cursor:pointer;color:#84edcf}details p{margin:8px 0 0}@media(max-width:570px){.providers{grid-template-columns:1fr}main{padding-top:28px}}
+*{box-sizing:border-box}body{margin:0;background:#0d171d;color:#ecf4f5;font:16px/1.6 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:48px 22px}h1{font-size:clamp(32px,6vw,56px);line-height:1.1;margin:8px 0 16px;letter-spacing:-.045em}h2{margin-top:0}p{margin:0 0 12px}header p,small,.hint{color:#abc0c8}.brand{color:#84edcf;font-weight:700}.panel{margin-top:24px;padding:clamp(15px,3vw,28px);border:1px solid #314751;background:#13232c;border-radius:18px}.diagram{display:grid;gap:10px;text-align:center}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.providers{grid-template-columns:repeat(3,minmax(0,1fr))}.card{background:#1a303b;padding:12px;border:1px solid #3b5763;border-radius:10px}.card strong,small{display:block}.worker{border-color:#53ad97;background:#173b37}.edge{color:#84edcf;font-size:14px}.edge span{display:block;font-size:23px;line-height:1}.flow .card{text-align:left}.timing{color:#ffcd9c}ol{padding-left:24px;margin-bottom:0}li{padding:6px 0 10px 8px}details{margin-top:20px}summary{cursor:pointer;color:#84edcf}details p{margin:8px 0 0}@media(max-width:570px){.providers{grid-template-columns:1fr}main{padding-top:28px}}
 </style>
 <main>
 <header>
-<div class="brand">SkipTheSub</div>
+<div class="brand">Social Scheduler</div>
 <h1>Scheduler backend</h1>
-<p>How one scheduled post reaches Instagram, Facebook, and YouTube.</p>
+<p>How one scheduled post reaches Instagram, Facebook and YouTube Shorts, and how comment-to-DM replies work.</p>
 </header>
 <section class="panel" aria-labelledby="architecture">
 <h2 id="architecture">Architecture</h2>
 <div class="diagram">
-<div class="card"><strong>Publishing dashboard</strong><small>Video, cover, destination, caption, and publish time</small></div>
+<div class="card"><strong>Dashboard</strong><small>Video, cover, destinations, caption, publish time, optional auto-DM. Account switcher (<code>?account=2</code> for the second account)</small></div>
 <div class="edge"><span aria-hidden="true">↓</span>Cloudflare Access verifies sign-in</div>
-<div class="card worker"><strong>Cloudflare Worker · API</strong><small>Receives file chunks, creates deliveries, and serves calendar status</small></div>
+<div class="card worker"><strong>Cloudflare Worker · API</strong><small>Receives file chunks, creates deliveries, serves calendar status and links to published posts</small></div>
 <div class="row">
 <div class="edge"><span aria-hidden="true">↓</span>Streams file chunks</div>
 <div class="edge"><span aria-hidden="true">↕</span>Saves posts and reads status</div>
 <div class="card"><strong>R2</strong><small>Stores the video and optional cover</small></div>
-<div class="card"><strong>D1</strong><small>Stores one post and one delivery record per selected platform</small></div>
+<div class="card"><strong>D1</strong><small><code>posts</code>, <code>deliveries</code> (one per platform, with stage and state), <code>autodm</code>, <code>dm_jobs</code>, <code>webhook_log</code></small></div>
 <div class="edge"><span aria-hidden="true">↕</span>Reads media or supplies its URL</div>
 <div class="edge"><span aria-hidden="true">↕</span>Claims work and records progress</div>
 </div>
-<div class="card worker"><strong>Cloudflare Worker · Publisher</strong><small>The same Worker runs this handler every minute through Cloudflare Cron</small></div>
-<div class="edge"><span aria-hidden="true">↓</span>Calls each platform’s publishing API</div>
+<div class="card worker"><strong>Cloudflare Worker · Publisher and DM sender</strong><small>The same Worker runs <code>runQueue</code> and <code>runDMs</code> every minute through Cloudflare Cron</small></div>
+<div class="edge"><span aria-hidden="true">↓</span>Calls each platform’s API</div>
 <div class="row providers">
-<div class="card"><strong>Instagram</strong><small>Pulls media from R2, processes a Reel, then publishes it</small></div>
-<div class="card"><strong>Facebook</strong><small>Pulls the video from R2 and receives the cover in the Page video request</small></div>
-<div class="card"><strong>YouTube</strong><small>Receives resumable video chunks, the publish time, and an optional thumbnail</small></div>
+<div class="card"><strong>Instagram</strong><small>Two accounts. Pulls media from R2, processes a Reel, publishes it, then saves its permalink</small></div>
+<div class="card"><strong>Facebook</strong><small>Two Pages. Streams the video from R2 to the Page Reels endpoint</small></div>
+<div class="card"><strong>YouTube</strong><small>Resumable upload, then a scheduled publish time. Link is built from the video ID</small></div>
 </div>
 </div>
 </section>
+<section class="panel" aria-labelledby="accounts">
+<h2 id="accounts">Accounts and secrets</h2>
+<p>Platform names: <code>instagram</code>, <code>facebook</code>, <code>youtube</code>, plus <code>instagram2</code> and <code>facebook2</code> for the second account. The second account uses <code>INSTAGRAM_ID2</code>, <code>FACEBOOK_PAGE_ID2</code> and the secret <code>META_PAGE_TOKEN2</code>.</p>
+<p>Publishing uses <code>META_PAGE_TOKEN</code>. Replies and DMs use <code>META_IG_USER_TOKEN</code> (a system-user token). Webhook checks use <code>META_APP_SECRET</code> and <code>META_WEBHOOK_TOKEN</code>. YouTube uses <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code> and <code>YOUTUBE_REFRESH_TOKEN</code>. All are Worker secrets.</p>
+</section>
 <section class="panel" aria-labelledby="example">
-<h2 id="example">Use case · Schedule a reel for 6 pm IST</h2>
-<p>You upload a short MP4 and a JPEG cover, select all three destinations, and set the time for <strong class="timing">6 pm IST</strong>.</p>
+<h2 id="example">Use case · Schedule a reel for 7 pm IST</h2>
+<p>You upload an MP4 and a JPEG cover, select destinations, and set <strong class="timing">7 pm IST</strong>.</p>
 <ol>
-<li><strong>When you save</strong>, the Worker stores the files in R2 and creates three delivery records in D1. The calendar shows each one as queued.</li>
-<li><strong>Before 6 pm</strong>, the Worker starts YouTube’s private upload with a 6 pm publish time. If a transfer is interrupted, it asks YouTube for the last accepted byte and resumes there.</li>
-<li><strong>At or after 6 pm</strong>, the first available cron run starts the Instagram and Facebook deliveries. Meta processing can delay when the video becomes visible. YouTube handles its own scheduled release if the upload is ready.</li>
-<li><strong>After confirmation</strong>, the calendar shows which deliveries published. R2 files are deleted once all three confirm publication. If a destination fails, the calendar shows the error and the files stay available.</li>
+<li><strong>When you save</strong>, the Worker stores the files in R2 and creates one delivery per destination in D1. The calendar shows each as queued.</li>
+<li><strong>YouTube</strong> uploads right away, then sets the 7 pm publish time (stages: uploading, scheduled on YouTube, published). If a transfer is interrupted, it asks YouTube for the last accepted byte and resumes.</li>
+<li><strong>At or after 7 pm</strong>, the first cron run starts the Instagram and Facebook deliveries. Meta processing can delay when the video becomes visible.</li>
+<li><strong>After confirmation</strong>, the calendar shows “Published” with an “Open on …” link. Instagram links fill in a few minutes later. R2 files are deleted once every destination confirms. If one fails, the error shows and the files stay.</li>
 </ol>
-<details><summary>What can I try in local preview?</summary><p>You can upload a file, schedule it, and see its queued status. Publishing is paused locally. Live publishing requires a deployed Worker and authorized platform accounts.</p></details>
+</section>
+<section class="panel" aria-labelledby="dm">
+<h2 id="dm">Comment-to-DM auto-reply</h2>
+<ol>
+<li>Someone comments on the post. Meta calls <code>/webhook/instagram</code>. The Worker checks the <code>X-Hub-Signature-256</code> signature and keeps the event in <code>webhook_log</code>.</li>
+<li>If the comment contains the rule’s keyword as a whole word, a job goes into <code>dm_jobs</code>, once per person per post.</li>
+<li>The cron sends up to 3 jobs a minute: a public reply to the comment, then a private DM to that comment.</li>
+<li><strong>Follow-first gate (optional):</strong> the first DM is a button. When the person taps it, the Worker checks whether they follow the account. If yes, it sends the link. If not, it asks again.</li>
+</ol>
+<p class="hint">Limit: with Standard Access, button taps reach only people with a role on the Meta app. The gate for everyone needs Meta App Review. Without the gate, put the link in the first DM.</p>
+<details><summary>What can I try in local preview?</summary><p>You can upload a file, schedule it, and see its queued status. Publishing and DMs are paused locally. Live use needs a deployed Worker and authorized accounts.</p></details>
 </section>
 </main>
 </html>
