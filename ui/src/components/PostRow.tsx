@@ -1,7 +1,7 @@
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { motion } from 'motion/react';
 import { Badge } from '@/components/ui/badge';
-import { platformNames, stageInfo, type Post } from '@/lib/api';
+import { isTrial, platformNames, stageInfo, type Post } from '@/lib/api';
 
 export function PostRow({ post, index, showDate, onOpen }: { post: Post; index: number; showDate?: boolean; onOpen: (post: Post) => void }) {
   const when = new Date(post.scheduled);
@@ -20,7 +20,7 @@ export function PostRow({ post, index, showDate, onOpen }: { post: Post; index: 
       </div>
       <div className="mt-0.5 font-medium">{post.title}</div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {post.trial && <Badge tone="neutral">Trial reel</Badge>}
+        {post.deliveries.some((d) => isTrial(post, d.platform)) && <Badge tone="trial">🧪 Trial reel · non-followers first</Badge>}
         {post.deliveries.map((d) => {
           const { label, tone } = stageInfo(d.stage);
           return (

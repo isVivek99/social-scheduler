@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { api, platformNames, stageInfo, type Post } from '@/lib/api';
+import { api, platformNames, stageInfo, type Post, isTrial } from '@/lib/api';
 
 const localInput = (iso: string) => {
   const d = new Date(iso);
@@ -52,7 +52,7 @@ export function PostPreview({ post, onClose, onChanged }: { post: Post | null; o
               {new Date(post.scheduled).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}
             </DialogDescription>
             <div className="flex flex-wrap gap-1.5">
-              {post.trial && <Badge tone="neutral">Trial reel · {post.trial === 'MANUAL' ? 'you share it' : 'auto-shared if it does well'}</Badge>}
+              {post.deliveries.some((d) => isTrial(post, d.platform)) && <Badge tone="trial">🧪 Trial reel · non-followers first · {post.trial === 'MANUAL' ? 'you share it to followers in the app' : 'shared to followers if it does well'}</Badge>}
               {post.deliveries.map((d) => {
                 const { label, tone } = stageInfo(d.stage);
                 return <Badge key={d.platform} tone={tone}><PlatformIcon platform={d.platform} className="size-3.5" />{platformNames[d.platform] ?? d.platform} · {label}</Badge>;

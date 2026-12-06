@@ -72,6 +72,9 @@ export const mimeFor = (file: File) =>
 
 export const platformNames: Record<string, string> = { instagram: 'Instagram (skipthesub)', facebook: 'Facebook', youtube: 'YouTube', instagram2: 'Instagram (vivek_l99)', facebook2: 'Facebook (vivek_l99)' };
 
+// Instagram deliveries of a trial post say so on their own badge.
+export const isTrial = (post: Post, platform: string) => !!post.trial && platform.startsWith('instagram');
+
 type Info = { label: string; tone: 'neutral' | 'active' | 'success' | 'danger' };
 export const stageInfo = (stage: string): Info =>
   (<Record<string, Info>>{
