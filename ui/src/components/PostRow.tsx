@@ -1,0 +1,48 @@
+import { PlatformIcon } from '@/components/PlatformIcon';
+import { motion } from 'motion/react';
+import { Badge } from '@/components/ui/badge';
+import { platformNames, stageInfo, type Post } from '@/lib/api';
+
+export function PostRow({ post, index, showDate, onOpen }: { post: Post; index: number; showDate?: boolean; onOpen: (post: Post) => void }) {
+  const when = new Date(post.scheduled);
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0, transition: { delay: index * 0.04 } }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      className="rounded-lg border"
+    >
+      <button type="button" onClick={() => onOpen(post)} className="block w-full rounded-lg p-3 text-left outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring">
+      <div className="text-xs text-muted-foreground">
+        {showDate ? when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' : ''}
+        {when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+      </div>
+      <div className="mt-0.5 font-medium">{post.title}</div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {post.deliveries.map((d) => {
+          const { label, tone } = stageInfo(d.stage);
+          return (
+            <Badge key={d.platform} tone={tone}>
+              {tone === 'active' && (
+                <motion.span
+                  className="size-1.5 rounded-full bg-current"
+                  animate={{ opacity: [1, 0.3, 1] }}
+                  transition={{ duration: 1.4, repeat: Infinity }}
+                />
+              )}
+              <PlatformIcon platform={d.platform} className="size-3.5" />
+              {platformNames[d.platform] ?? d.platform} · {label}
+            </Badge>
+          );
+        })}
+      </div>
+      {post.deliveries.map((d) => d.error && (
+        <p key={d.platform} className="mt-2 text-xs text-red-400">
+          {platformNames[d.platform] ?? d.platform}: {d.error}
+        </p>
+      ))}
+      </button>
+    </motion.li>
+  );
+}

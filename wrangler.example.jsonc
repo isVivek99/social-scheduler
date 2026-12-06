@@ -1,0 +1,26 @@
+{
+  // Copy to wrangler.jsonc and fill in your own values. Secrets are NOT set here (see README).
+  "name": "social-scheduler",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-08-20",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "vars": {
+    // Facebook Page and Instagram professional account IDs
+    "FACEBOOK_PAGE_ID": "YOUR_PAGE_ID",
+    "INSTAGRAM_ID": "YOUR_INSTAGRAM_ID",
+    // Optional second account: also set secret META_PAGE_TOKEN2
+    "INSTAGRAM_ID2": "",
+    "FACEBOOK_PAGE_ID2": "",
+    // Public https origin of the R2 bucket (Instagram must be able to fetch from it)
+    "MEDIA_BASE_URL": "https://pub-XXXX.r2.dev",
+    // Cloudflare Access: team origin and the application's audience tag
+    "ACCESS_ISSUER": "https://YOUR-TEAM.cloudflareaccess.com",
+    "ACCESS_AUD": "YOUR_ACCESS_AUD"
+  },
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "social-scheduler", "database_id": "YOUR_D1_ID" }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-scheduler-media" }]
+}

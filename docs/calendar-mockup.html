@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkipTheSub Publishing · Mockup</title>
+<style>
+:root{--ink:#161714;--muted:#55574e;--paper:#f9f8f3;--line:#e4e2d8;--accent:#dcff45}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif}header{border-bottom:1px solid var(--line);padding:18px max(5vw,20px);font-weight:800}header span{float:right;font-weight:500;color:var(--muted)}main{max-width:1170px;margin:auto;padding:38px 20px}h1{font-size:clamp(38px,6vw,64px);line-height:1;letter-spacing:-.065em;margin:0}h2{letter-spacing:-.035em;margin:0 0 12px}.bar,.actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center}.week{display:grid;grid-template-columns:repeat(7,1fr);margin:20px 0 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}.day{min-width:0;padding:12px 8px;border:0;border-radius:0;border-right:1px solid var(--line);text-align:center}.day:last-child{border-right:0}.day strong{display:block;font-size:23px}.day[aria-pressed=true]{background:#edf3d4}.day span{display:block;color:#46531e;font-size:14px}.agenda{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:15px}.entry{border-top:1px solid var(--line);padding:12px 0}.entry b{display:block}.entry img{width:64px;height:64px;object-fit:cover;float:right;border-radius:8px}.badge{display:inline-block;background:#eef2e4;padding:4px 9px;border-radius:6px;margin:6px 6px 0 0;font-size:14px}button,input,textarea{font:inherit;color:inherit}button{background:white;border:1px solid #a7a99f;border-radius:8px;padding:8px 12px;cursor:pointer}button.primary{background:var(--accent);border-color:#8fa523;font-weight:750}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #697b2a;outline-offset:2px}dialog{width:min(930px,calc(100% - 24px));max-height:92vh;border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--paper);color:var(--ink)}dialog::backdrop{background:#181a13a0}.columns{display:grid;grid-template-columns:1.1fr .9fr;gap:24px}.preview{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;align-self:start}.media{background:#e9e8df;aspect-ratio:4/5;border-radius:8px;display:grid;place-items:center;overflow:hidden;margin:12px 0}.media img,.media video{width:100%;height:100%;object-fit:contain}.drop{border:1px dashed #8f9084;border-radius:8px;padding:12px;background:white}.drop[data-over]{background:#edf3d4}.field{display:block;margin:12px 0;font-weight:650}.field input,.field textarea{display:block;width:100%;padding:7px;margin-top:4px;border:1px solid #a7a99f;border-radius:6px;background:white}.choice{display:inline-block;margin-right:10px}.muted,small{color:var(--muted)}#preview-caption{white-space:pre-wrap;overflow-wrap:anywhere}footer{margin-top:15px;border-top:1px solid var(--line);padding-top:14px}@media(max-width:650px){.columns{grid-template-columns:1fr}.day{padding:8px 2px}dialog{padding:15px}}
+</style>
+</head>
+<body>
+<header>SkipTheSub <span>Interactive mockup</span></header>
+<main>
+<div class="bar"><h1>Publishing calendar</h1><button class="primary" id="new">New post</button></div>
+<div class="bar" style="margin-top:24px"><strong id="week-label"></strong><div><button id="prev">Previous week</button> <button id="next">Next week</button></div></div>
+<div class="week" id="week"></div>
+<section class="agenda" aria-labelledby="date-label"><div class="bar"><h2 id="date-label"></h2><button id="slot">Schedule for this day</button></div><div id="agenda" aria-live="polite"></div></section>
+</main>
+<dialog id="composer" aria-labelledby="composer-title">
+<form id="post">
+<div class="bar"><h2 id="composer-title">New post</h2><button type="button" id="close">Close</button></div>
+<div class="columns"><div>
+<label class="choice"><input type="checkbox" name="instagram" checked> Instagram Reel</label>
+<label class="choice"><input type="checkbox" name="facebook" checked> Facebook Page video</label>
+<label class="field drop" id="drop">Drop a video here or choose a file<input name="video" type="file" accept="video/*,.mp4,.mov"></label>
+<button type="button" id="sample">Use sample media and captions</button>
+<label class="field">Cover image <small>Optional</small><input name="cover" type="file" accept="image/jpeg,image/png"></label>
+<label class="field">Shared caption<textarea name="caption" rows="2"></textarea></label>
+<label class="field" id="ig-field">Instagram caption override <small>Optional</small><textarea name="igCaption" rows="2"></textarea></label>
+<label class="field" id="fb-field">Facebook video title<input name="title" maxlength="100"></label>
+<label class="field">Publish time <small id="zone"></small><input name="when" type="datetime-local" required></label>
+</div><section class="preview" aria-label="Platform preview">
+<div class="bar"><strong>Preview</strong><select id="platform" aria-label="Preview destination"><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select></div>
+<div class="media" id="media"></div><strong id="preview-title"></strong><p id="preview-caption"></p>
+</section></div>
+<footer class="actions"><span class="muted" id="feedback" role="status">Demo only. Posts stay in this tab.</span><button class="primary">Schedule post</button></footer>
+</form></dialog>
+<script>
+const byId = id => document.getElementById(id);
+const form = byId('post');
+const fields = form.elements;
+const posts = [];
+let selected = new Date(), videoURL = '', coverURL = '', sample = false;
+
+const local = date => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const key = date => local(date).slice(0, 10);
+const format = (date, options) => date.toLocaleDateString(undefined, options);
+const offset = (date, days) => { const result = new Date(date); result.setDate(result.getDate() + days); return result; };
+const element = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
+const onDay = date => posts.filter(post => key(post.when) === key(date));
+byId('zone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function renderCalendar() {
+ const start = offset(selected, -(selected.getDay() + 6) % 7);
+ const short = {month:'short', day:'numeric'};
+ byId('week-label').textContent = format(start, short) + ' – ' + format(offset(start, 6), {...short, year:'numeric'});
+ byId('date-label').textContent = format(selected, {weekday:'long', month:'long', day:'numeric'});
+ byId('week').replaceChildren();
+ for (let index = 0; index < 7; index++) {
+   const day = offset(start, index), button = element('button', format(day, {weekday:'short'}));
+   button.className = 'day';
+   button.setAttribute('aria-pressed', String(key(day) === key(selected)));
+   button.append(element('strong', day.getDate()));
+   if (onDay(day).length) button.append(element('span', onDay(day).length + ' post'));
+   button.onclick = () => {selected = day; renderCalendar();};
+   byId('week').append(button);
+ }
+ const entries = onDay(selected).sort((a,b) => a.when - b.when);
+ byId('agenda').replaceChildren();
+ if (!entries.length) byId('agenda').append(element('p','No posts scheduled for this day.'));
+ for (const post of entries) {
+   const card = element('article','');
+   card.className = 'entry';
+   if (post.cover) {
+     const img = new Image();
+     img.src = post.cover;
+     img.alt = 'Post cover';
+     card.append(img);
+   }
+   card.append(element('small',post.when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})));
+   card.append(element('b',post.title));
+   for (const destination of post.destinations) {
+     const badge = element('span', destination + ' · Queued');
+     badge.className = 'badge';
+     card.append(badge);
+   }
+   byId('agenda').append(card);
+ }
+}
+
+function renderPreview() {
+ const instagram = byId('platform').value === 'instagram';
+ byId('ig-field').hidden = !fields.instagram.checked;
+ byId('fb-field').hidden = !fields.facebook.checked;
+ byId('preview-title').textContent = instagram ? 'Instagram Reel' : fields.title.value || 'Facebook Page video';
+ byId('preview-caption').textContent = (instagram && fields.igCaption.value) || fields.caption.value;
+ const media = byId('media');
+ const source = coverURL || videoURL;
+ if (media.dataset.source === source && media.dataset.sample === String(sample)) return;
+ media.dataset.source = source;
+ media.dataset.sample = String(sample);
+ media.replaceChildren();
+ if (coverURL) {
+   const image = new Image();
+   image.src = coverURL;
+   image.alt = 'Selected cover';
+   media.append(image);
+ } else if (videoURL) {
+   const video = element('video','');
+   video.src = videoURL;
+   video.controls = true;
+   media.append(video);
+ } else media.append(element('strong', sample ? 'Sample video · 45 sec' : 'Video or cover preview'));
+}
+
+function openComposer(date) {
+ form.reset();
+ videoURL = coverURL = '';
+ sample = false;
+ fields.when.value = local(date);
+ byId('feedback').textContent = 'Demo only. Posts stay in this tab.';
+ byId('platform').value = 'instagram';
+ renderPreview();
+ byId('composer').showModal();
+}
+
+byId('prev').onclick = () => { selected = offset(selected,-7); renderCalendar(); };
+byId('next').onclick = () => { selected = offset(selected,7); renderCalendar(); };
+byId('new').onclick = () => openComposer(new Date(Date.now() + 3600000));
+byId('slot').onclick = () => {
+ const time = new Date(selected);
+ time.setHours(18,0,0,0);
+ openComposer(time);
+};
+byId('close').onclick = () => byId('composer').close();
+byId('platform').onchange = renderPreview;
+form.oninput = renderPreview;
+function chooseVideo(file) {
+ if (!file) return;
+ if (!file.type.startsWith('video/') && !/\.(mp4|mov)$/i.test(file.name)) {
+   byId('feedback').textContent = 'Choose a video file.';
+   return;
+ }
+ videoURL = URL.createObjectURL(file);
+ sample = false;
+ byId('feedback').textContent = file.name + ' ready for preview.';
+ renderPreview();
+}
+fields.video.onchange = () => chooseVideo(fields.video.files[0]);
+fields.cover.onchange = () => {
+ coverURL = fields.cover.files[0] ? URL.createObjectURL(fields.cover.files[0]) : '';
+ renderPreview();
+};
+const drop = byId('drop');
+drop.ondragover = event => {event.preventDefault(); drop.dataset.over = '';};
+drop.ondragleave = () => delete drop.dataset.over;
+drop.ondrop = event => {
+ event.preventDefault();
+ delete drop.dataset.over;
+ chooseVideo(event.dataTransfer.files[0]);
+};
+byId('sample').onclick = () => {
+ sample = true;
+ videoURL = coverURL = '';
+ fields.video.value = fields.cover.value = '';
+ fields.title.value = 'Three shortcuts for editing reels';
+ fields.caption.value = 'Three cuts that make your next edit faster.';
+ fields.igCaption.value = 'Save these three editing shortcuts for your next reel.';
+ renderPreview();
+};
+form.onsubmit = event => {
+ event.preventDefault();
+ const destinations = [];
+ if (fields.instagram.checked) destinations.push('Instagram');
+ if (fields.facebook.checked) destinations.push('Facebook');
+ const when = new Date(fields.when.value);
+ if (!destinations.length || (!videoURL && !sample) || when <= new Date()) {
+   byId('feedback').textContent = 'Select a destination, add a video, and choose a future time.';
+   return;
+ }
+ posts.push({when,destinations,title:fields.title.value || fields.caption.value.slice(0,60) || 'Untitled video',cover:coverURL});
+ selected = when;
+ byId('composer').close();
+ renderCalendar();
+};
+renderCalendar();
+</script>
+</body>
+</html>

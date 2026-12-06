@@ -1,0 +1,85 @@
+import { PlatformIcon } from '@/components/PlatformIcon';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { api, platformNames, stageInfo, type Post } from '@/lib/api';
+
+const localInput = (iso: string) => {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+export function PostPreview({ post, onClose, onChanged }: { post: Post | null; onClose: () => void; onChanged: () => void }) {
+  const [when, setWhen] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = async (url: string, method: string, body: unknown, done: string, close = false) => {
+    setBusy(true);
+    try {
+      await api(url, method, body);
+      toast.success(done);
+      setWhen('');
+      if (close) onClose();
+      await onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const queued = !!post && post.deliveries.every((d) => d.stage === 'queued');
+  const stuck = !!post && post.deliveries.some((d) => d.stage === 'attention');
+  return (
+    <Dialog open={!!post} onOpenChange={(o) => { if (!o) { setWhen(''); onClose(); } }}>
+      <DialogContent open={!!post}>
+        {post && (
+          <div className="space-y-3">
+            {post.media ? (
+              <video
+                controls
+                preload="metadata"
+                poster={post.cover ? `/api/media/${post.id}/cover` : undefined}
+                src={`/api/media/${post.id}/video`}
+                className="max-h-[60vh] w-full rounded-lg bg-black"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">The video was removed from storage after publishing.</p>
+            )}
+            <DialogTitle className="pr-6">{post.title}</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              {new Date(post.scheduled).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}
+            </DialogDescription>
+            <div className="flex flex-wrap gap-1.5">
+              {post.deliveries.map((d) => {
+                const { label, tone } = stageInfo(d.stage);
+                return <Badge key={d.platform} tone={tone}><PlatformIcon platform={d.platform} className="size-3.5" />{platformNames[d.platform] ?? d.platform} · {label}</Badge>;
+              })}
+            </div>
+            {post.deliveries.some((d) => d.url) && (
+              <div className="flex flex-wrap gap-3 text-sm">
+                {post.deliveries.map((d) => d.url && (
+                  <a key={d.platform} href={d.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                    Open on {platformNames[d.platform] ?? d.platform} ↗
+                  </a>
+                ))}
+              </div>
+            )}
+            {stuck && (
+              <Button disabled={busy} onClick={() => act(`/api/posts/${post.id}/retry`, 'POST', undefined, 'Retry queued')}>Retry</Button>
+            )}
+            {queued && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Input type="datetime-local" className="w-auto" aria-label="New publish time" value={when || localInput(post.scheduled)} onChange={(e) => setWhen(e.target.value)} />
+                <Button variant="outline" disabled={busy} onClick={() => act(`/api/posts/${post.id}`, 'PATCH', { scheduled: new Date(when || post.scheduled).toISOString() }, 'Rescheduled')}>Reschedule</Button>
+                <Button variant="outline" disabled={busy} onClick={() => confirm('Cancel this post and delete its media?') && act(`/api/posts/${post.id}`, 'DELETE', undefined, 'Post cancelled', true)}>Cancel post</Button>
+              </div>
+            )}
+            {post.caption && <p className="whitespace-pre-wrap text-sm">{post.caption}</p>}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

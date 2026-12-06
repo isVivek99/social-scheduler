@@ -1,0 +1,9 @@
+.wrangler/
+.dev.vars*
+.env*
+dist/
+node_modules/
+/public/
+# Your own IDs live here; copy wrangler.example.jsonc to start.
+wrangler.jsonc
+docs/PLAN-*
