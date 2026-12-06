@@ -12,6 +12,10 @@ The dashboard sits behind Cloudflare Access, so only you can open it. There is n
 
 ## How it works
 
+![Architecture: dashboard, Worker, storage, cron publisher and the three platforms](docs/architecture.svg)
+
+Full explanation with a worked example: [docs/backend-architecture.html](docs/backend-architecture.html) (download and open in a browser).
+
 - `src/worker.js`: HTTP API, Access sign-in check, uploads to R2, the Instagram webhook.
 - `src/publish.js`: one adapter per platform. A cron runs every minute and moves each delivery through its stages (`queued`, `uploading`, `processing`, `published`).
 - `src/autodm.js`: webhook verification, keyword matching, the DM queue (3 per minute) and the follow check.
