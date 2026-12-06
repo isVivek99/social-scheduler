@@ -1,5 +1,9 @@
 # Social Scheduler
 
+[![CI](https://github.com/isVivek99/social-scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/isVivek99/social-scheduler/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) ![Cloudflare Workers](https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-F38020)
+
+**Self-hosted reel scheduler: post once, publish to Instagram, Facebook and YouTube Shorts from your own free Cloudflare account.**
+
 A single-owner reel scheduler that runs on Cloudflare (Worker, D1, R2). Upload a vertical video once, pick the destinations and a time, and it publishes to:
 
 - Instagram Reels (two accounts)
@@ -9,6 +13,10 @@ A single-owner reel scheduler that runs on Cloudflare (Worker, D1, R2). Upload a
 It also has optional comment-to-DM auto-replies for Instagram: someone comments a keyword, gets a public reply and a DM with your link, optionally only after they follow you.
 
 The dashboard sits behind Cloudflare Access, so only you can open it. There is no multi-user support.
+
+## Why this exists
+
+Tools like Buffer and Later charge per account and keep your tokens. This runs in your own Cloudflare account, costs close to nothing on the free tier, publishes full-size video, and adds comment-to-DM replies on Instagram.
 
 ## How it works
 
@@ -92,6 +100,14 @@ Note: videos from a new, unverified Google project may be locked to private by Y
 4. Edit `ui/public/privacy.html` for your own name and contact. Meta needs a privacy policy URL (`/privacy`).
 
 Limit: with Standard Access, button taps only reach people who have a role on your Meta app. The "follow first" gate for the public needs Meta App Review (Advanced Access). Without it, send the link in the first message.
+
+## Local secrets
+
+Copy `.dev.vars.example` to `.dev.vars` for local runs. Deployed secrets go in with `wrangler secret put`.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [MIT](LICENSE).
 
 ## Scheduling
 

@@ -7,3 +7,4 @@ node_modules/
 # Your own IDs live here; copy wrangler.example.jsonc to start.
 wrangler.jsonc
 docs/PLAN-*
+!.dev.vars.example
