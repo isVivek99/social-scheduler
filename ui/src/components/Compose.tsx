@@ -23,6 +23,7 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
   const [caption, setCaption] = useState('');
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState('');
+  const [trial, setTrial] = useState<'' | 'SS_PERFORMANCE' | 'MANUAL'>('');
   const [scheduled, setScheduled] = useState(inOneHour);
   useEffect(() => {
     if (!day) return;
@@ -75,10 +76,10 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
     try {
       const v = await upload(video);
       const c = cover ? await upload(cover) : null;
-      await api('/api/posts', 'POST', { id: id.current, platforms: platforms.map((p) => (second ? p + '2' : p)), scheduled: when.toISOString(), title, caption, description, tags, video: v, cover: c });
+      await api('/api/posts', 'POST', { id: id.current, platforms: platforms.map((p) => (second ? p + '2' : p)), scheduled: when.toISOString(), title, caption, description, tags, video: v, cover: c, trial: platforms.includes('instagram') && trial ? trial : undefined });
       id.current = crypto.randomUUID();
       toast.success('Post added to the calendar');
-      setVideo(null); setCover(null); setTitle(''); setCaption(''); setDescription(''); setTags('');
+      setVideo(null); setCover(null); setTitle(''); setCaption(''); setDescription(''); setTags(''); setTrial('');
       setPlatforms(second ? ['instagram'] : ['facebook']); setScheduled(inOneHour());
       onScheduled(when);
     } catch (err) {
@@ -171,6 +172,24 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
               <div className="space-y-2">
                 <Label htmlFor="caption">Caption <span className="text-muted-foreground">{caption.length}/2200</span></Label>
                 <Textarea id="caption" maxLength={2200} value={caption} onChange={(e) => setCaption(e.target.value)} />
+              </div>
+            )}
+
+            {platforms.includes('instagram') && (
+              <div className="space-y-2 rounded-lg border p-3">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <Checkbox checked={!!trial} onCheckedChange={(v) => setTrial(v === true ? 'SS_PERFORMANCE' : '')} />
+                  Post as a trial reel <span className="font-normal text-muted-foreground">(shown to non-followers first)</span>
+                </label>
+                {trial && (
+                  <div className="space-y-1">
+                    <Label htmlFor="trial">Share with followers</Label>
+                    <select id="trial" value={trial} onChange={(e) => setTrial(e.target.value as typeof trial)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      <option value="SS_PERFORMANCE">Automatically, if it performs well</option>
+                      <option value="MANUAL">Manually, from the Instagram app</option>
+                    </select>
+                  </div>
+                )}
               </div>
             )}
 

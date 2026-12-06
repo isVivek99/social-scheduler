@@ -7,7 +7,7 @@ import { runQueue } from '../src/publish.js';
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['0001_queue.sql'])
+  for (const file of ['0001_queue.sql', '0004_trial_reels.sql'])
     sqlite.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
   const prepare = (sql, params = []) => ({
     bind: (...args) => prepare(sql, args),
@@ -326,4 +326,27 @@ test('retry, reschedule and cancel only touch the right deliveries', async () =>
   assert.equal(env.DB.prepare('SELECT count(*) n FROM deliveries').first().n, 0);
   assert.deepEqual(removed, [post.video, post.cover]);
   assert.equal((await worker.fetch(request(url, 'DELETE'), env)).status, 400);
+});
+
+test('trial reels: validated, and only trial posts send trial_params to Instagram', async (t) => {
+  const bodies = [];
+  for (const trial of ['MANUAL', undefined]) {
+    const { env, post } = fixture();
+    post.platforms = ['instagram'];
+    post.trial = trial;
+    assert.equal((await worker.fetch(request('/api/posts', 'POST', post), env)).status, 200);
+    Object.assign(env, { META_PAGE_TOKEN: 'test', INSTAGRAM_ID: 'ig', MEDIA_BASE_URL: 'https://media.example.com' });
+    t.mock.method(globalThis, 'fetch', async (_, init) => (bodies.push(String(init.body)), Response.json({ id: 'container' })));
+    env.DB.prepare('UPDATE deliveries SET next_run=0').run();
+    await runQueue(env);
+  }
+  assert.equal(new URLSearchParams(bodies[0]).get('trial_params'), '{"graduation_strategy":"MANUAL"}');
+  assert.equal(new URLSearchParams(bodies[1]).get('trial_params'), null);
+  const { env, post } = fixture();
+  post.platforms = ['facebook'];
+  post.trial = 'MANUAL';
+  assert.equal((await worker.fetch(request('/api/posts', 'POST', post), env)).status, 400);
+  post.platforms = ['instagram'];
+  post.trial = 'SOMETIMES';
+  assert.equal((await worker.fetch(request('/api/posts', 'POST', post), env)).status, 400);
 });

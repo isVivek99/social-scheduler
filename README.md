@@ -101,6 +101,10 @@ Copy `.dev.vars.example` to `.dev.vars` for local runs. Deployed secrets go in w
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [MIT](LICENSE).
 
+## Trial reels
+
+Tick "Post as a trial reel" when Instagram is selected. Instagram shows the reel to non-followers first. Choose how it reaches your followers: automatically if it performs well (`SS_PERFORMANCE`), or manually from the Instagram app (`MANUAL`). The command line takes `--trial auto` or `--trial manual`. Your account must be a professional account with trial reels enabled, and Instagram limits how many you can post. There is no API to check or graduate a trial afterwards.
+
 ## Scheduling
 
 Use the dashboard, or the command line:

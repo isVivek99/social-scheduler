@@ -127,6 +127,9 @@ async function schedule(request, env) {
       'Check the length of ' + field + '.',
     );
   }
+  const trial = p.trial ?? null;
+  check(trial === null || ['MANUAL', 'SS_PERFORMANCE'].includes(trial), 'Choose how the trial reel is shared.');
+  check(!trial || p.platforms.some((x) => x.startsWith('instagram')), 'Trial reels need Instagram as a destination.');
   const video = await env.MEDIA.head(p.video);
   check(video && video.size <= 4 * 1024 ** 3, 'Video is missing or too large.');
   if (p.cover) {
@@ -140,7 +143,7 @@ async function schedule(request, env) {
   );
   await env.DB.batch([
     env.DB.prepare(
-      'INSERT INTO posts(id,title,caption,description,tags,video,cover,scheduled) VALUES(?,?,?,?,?,?,?,?)',
+      'INSERT INTO posts(id,title,caption,description,tags,video,cover,scheduled,trial) VALUES(?,?,?,?,?,?,?,?,?)',
     ).bind(
       p.id,
       p.title.trim(),
@@ -150,6 +153,7 @@ async function schedule(request, env) {
       p.video,
       p.cover || null,
       new Date(when).toISOString(),
+      trial,
     ),
     ...selected.map((x) =>
       env.DB.prepare('INSERT INTO deliveries(post_id,platform,next_run) VALUES(?,?,?)').bind(
@@ -237,7 +241,7 @@ export default {
       if (url.pathname === '/api/posts' && request.method === 'GET') {
         data = (
           await env.DB.prepare(
-            'SELECT p.id,p.title,p.caption,p.cleaned=0 AS media,(p.cover IS NOT NULL AND p.cleaned=0) AS cover,p.scheduled,d.platform,d.stage,d.error,json_extract(d.state,\'$.id\') AS ref,json_extract(d.state,\'$.link\') AS link FROM posts p JOIN deliveries d ON d.post_id=p.id ORDER BY p.scheduled DESC,d.platform',
+            'SELECT p.id,p.title,p.caption,p.cleaned=0 AS media,(p.cover IS NOT NULL AND p.cleaned=0) AS cover,p.scheduled,p.trial,d.platform,d.stage,d.error,json_extract(d.state,\'$.id\') AS ref,json_extract(d.state,\'$.link\') AS link FROM posts p JOIN deliveries d ON d.post_id=p.id ORDER BY p.scheduled DESC,d.platform',
           ).all()
         ).results;
       } else if (

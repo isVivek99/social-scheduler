@@ -20,6 +20,7 @@ export function PostRow({ post, index, showDate, onOpen }: { post: Post; index: 
       </div>
       <div className="mt-0.5 font-medium">{post.title}</div>
       <div className="mt-2 flex flex-wrap gap-1.5">
+        {post.trial && <Badge tone="neutral">Trial reel</Badge>}
         {post.deliveries.map((d) => {
           const { label, tone } = stageInfo(d.stage);
           return (

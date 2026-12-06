@@ -1,0 +1,25 @@
+{
+  "name": "social-scheduler",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-08-20",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "vars": {
+    "FACEBOOK_PAGE_ID": "1312515501955925",
+    "INSTAGRAM_ID": "17841432213200438",
+    "INSTAGRAM_ID2": "17841456401470649",
+    "MEDIA_BASE_URL": "https://pub-cd06e831d2724001b49702a006055059.r2.dev",
+    "ACCESS_ISSUER": "https://patient-resonance-1e84.cloudflareaccess.com",
+    "ACCESS_AUD": "5ebc458d053b5a5c7e5dd8acea9e3303dd4533bb54c90523a133616be444f34b",
+  },
+  "secrets": { "required": ["META_PAGE_TOKEN"] },
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "social-scheduler",
+      "database_id": "d6dadff1-5f9b-4946-a649-bf907ac8d3a1",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-scheduler-media" }],
+}

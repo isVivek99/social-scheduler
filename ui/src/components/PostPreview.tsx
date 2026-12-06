@@ -52,6 +52,7 @@ export function PostPreview({ post, onClose, onChanged }: { post: Post | null; o
               {new Date(post.scheduled).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}
             </DialogDescription>
             <div className="flex flex-wrap gap-1.5">
+              {post.trial && <Badge tone="neutral">Trial reel · {post.trial === 'MANUAL' ? 'you share it' : 'auto-shared if it does well'}</Badge>}
               {post.deliveries.map((d) => {
                 const { label, tone } = stageInfo(d.stage);
                 return <Badge key={d.platform} tone={tone}><PlatformIcon platform={d.platform} className="size-3.5" />{platformNames[d.platform] ?? d.platform} · {label}</Badge>;

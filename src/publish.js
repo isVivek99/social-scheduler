@@ -112,6 +112,8 @@ async function meta(p, env, state) {
       caption: p.caption,
     });
     if (p.cover) body.set('cover_url', media(p.cover));
+    // Trial reels go to non-followers first; MANUAL = graduate in the app, SS_PERFORMANCE = Instagram decides.
+    if (p.trial) body.set('trial_params', JSON.stringify({ graduation_strategy: p.trial }));
     const result = await post(env.INSTAGRAM_ID + '/media', body);
     if (!result.id) throw new Error('Instagram did not return a container ID.');
     return progress('processing', { id: result.id }, minute);

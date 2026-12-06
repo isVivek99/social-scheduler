@@ -1,4 +1,4 @@
-export type Row = { id: string; title: string; caption: string; media: number; cover: number; scheduled: string; platform: string; stage: string; error: string | null; ref: string | null; link: string | null };
+export type Row = { id: string; title: string; caption: string; media: number; cover: number; scheduled: string; trial: string | null; platform: string; stage: string; error: string | null; ref: string | null; link: string | null };
 export type Account = { platform: string; username: string | null; picture: string | null };
 export type Config = { preview: boolean; connected: string[] };
 export type Post = {
@@ -8,6 +8,7 @@ export type Post = {
   media: number;
   cover: number;
   scheduled: string;
+  trial: string | null;
   deliveries: { platform: string; stage: string; error: string | null; url: string | null }[];
 };
 
@@ -35,7 +36,7 @@ const postUrl = (r: Row) =>
 export const groupPosts = (rows: Row[]): Post[] => {
   const posts = new Map<string, Post>();
   for (const r of rows) {
-    const p = posts.get(r.id) ?? { id: r.id, title: r.title, caption: r.caption, media: r.media, cover: r.cover, scheduled: r.scheduled, deliveries: [] };
+    const p = posts.get(r.id) ?? { id: r.id, title: r.title, caption: r.caption, media: r.media, cover: r.cover, scheduled: r.scheduled, trial: r.trial, deliveries: [] };
     p.deliveries.push({ platform: r.platform, stage: r.stage, error: r.error, url: postUrl(r) });
     posts.set(r.id, p);
   }
