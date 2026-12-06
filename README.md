@@ -4,6 +4,8 @@
 
 **Self-hosted reel scheduler: post once, publish to Instagram, Facebook and YouTube Shorts from your own free Cloudflare account.**
 
+![Dashboard: schedule form, upcoming posts and calendar](docs/dashboard.png)
+
 A single-owner reel scheduler that runs on Cloudflare (Worker, D1, R2). Upload a vertical video once, pick the destinations and a time, and it publishes to:
 
 - Instagram Reels (two accounts)
