@@ -1,4 +1,5 @@
 import { PlatformIcon } from '@/components/PlatformIcon';
+import { PlatformPreview } from '@/components/PlatformPreview';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Film, Loader2, X } from 'lucide-react';
@@ -8,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { api, mimeFor, platformNames, uploadFile, type Config } from '@/lib/api';
+import { api, mimeFor, platformNames, uploadFile, type Account, type Config } from '@/lib/api';
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const localDate = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -24,7 +25,7 @@ const blank = (): Draft => ({ title: '', caption: '', description: '', tags: '',
 const loadDraft = (): Draft => { const d = { ...blank(), ...read<Partial<Draft>>('draft', {}) }; return new Date(d.scheduled) > new Date() ? d : { ...d, scheduled: blank().scheduled }; };
 const size = (n: number) => (n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB');
 
-export function Compose({ config, second, onScheduled, day, taken }: { config: Config | null; second: boolean; onScheduled: (when: Date) => void; day: Date | null; taken: string[] }) {
+export function Compose({ config, second, onScheduled, day, taken, account }: { config: Config | null; second: boolean; onScheduled: (when: Date) => void; day: Date | null; taken: string[]; account?: Account }) {
   const draft = useRef(loadDraft()).current;
   const [platforms, setPlatforms] = useState(() => destDefault(second));
   const [video, setVideo] = useState<File | null>(null);
@@ -180,13 +181,6 @@ export function Compose({ config, second, onScheduled, day, taken }: { config: C
               />
             </div>
 
-            {(videoUrl || coverUrl) && (
-              <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="flex items-start gap-3">
-                {videoUrl && <video key={videoUrl} src={videoUrl} controls preload="metadata" className="max-h-64 min-w-0 rounded-lg bg-black" />}
-                {coverUrl && <img src={coverUrl} alt="Chosen cover" className="max-h-64 min-w-0 rounded-lg" />}
-              </motion.div>
-            )}
-
             <div className="space-y-2">
               <Label htmlFor="title">Title <span className="text-muted-foreground">{title.length}/100</span></Label>
               <Input id="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -228,6 +222,12 @@ export function Compose({ config, second, onScheduled, day, taken }: { config: C
                   <Input id="tags" maxLength={450} value={tags} onChange={(e) => setTags(e.target.value)} />
                 </div>
               </>
+            )}
+
+            {(videoUrl || coverUrl) && (
+              <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
+                <PlatformPreview platforms={platforms} video={videoUrl} cover={coverUrl} caption={caption} title={title} name={account?.username ?? (second ? 'vivek_l99' : 'skipthesub')} picture={account?.picture} />
+              </motion.div>
             )}
 
             <div className="space-y-2">

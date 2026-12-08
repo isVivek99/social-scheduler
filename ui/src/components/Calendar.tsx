@@ -1,5 +1,4 @@
 import { PlatformIcon } from '@/components/PlatformIcon';
-import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PostRow } from '@/components/PostRow';
@@ -10,8 +9,7 @@ import { platformNames, type Post } from '@/lib/api';
 const dayKey = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const weekStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
 
-export function Calendar({ posts, date, onDate, onOpen, onCompose }: { posts: Post[]; date: Date; onDate: (d: Date) => void; onOpen: (p: Post) => void; onCompose: (d: Date) => void }) {
-  const [view, setView] = useState<'week' | 'month'>('week');
+export function Calendar({ posts, date, onDate, onOpen, onCompose, view, setView }: { posts: Post[]; date: Date; onDate: (d: Date) => void; onOpen: (p: Post) => void; onCompose: (d: Date) => void; view: 'week' | 'month'; setView: (v: 'week' | 'month') => void }) {
   const month = view === 'month';
   const first = month ? weekStart(new Date(date.getFullYear(), date.getMonth(), 1)) : weekStart(date);
   const days = Array.from({ length: month ? 42 : 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));

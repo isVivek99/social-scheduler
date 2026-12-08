@@ -24,6 +24,8 @@ export default function App() {
   const [date, setDate] = useState(() => new Date());
   const [day, setDay] = useState<Date | null>(null);
   const [open, setOpen] = useState<Post | null>(null);
+  const [view, setView] = useState<'week' | 'month'>('week');
+  const calendarRef = useRef<HTMLDivElement>(null);
   const failed = useRef(false);
   const posts = useMemo(() => groupPosts(rows), [rows]);
   // Lists and calendar show only the selected account's deliveries (vivek_l99 = platforms ending in 2).
@@ -91,6 +93,7 @@ export default function App() {
             config={config}
             second={second}
             day={day}
+            account={accounts.find((a) => a.platform === (second ? 'instagram2' : 'instagram'))}
             taken={visible.filter((p) => p.deliveries.some((d) => d.stage !== 'attention')).map((p) => p.scheduled)}
             onScheduled={(when) => {
               setDate(when);
@@ -98,8 +101,10 @@ export default function App() {
             }}
           />
           <div className="space-y-6">
-            <Calendar posts={visible} date={date} onDate={setDate} onOpen={setOpen} onCompose={setDay} />
-            <Upcoming posts={visible} onOpen={setOpen} />
+            <div ref={calendarRef} className="scroll-mt-6">
+              <Calendar posts={visible} date={date} onDate={setDate} onOpen={setOpen} onCompose={setDay} view={view} setView={setView} />
+            </div>
+            <Upcoming posts={visible} onOpen={setOpen} onViewAll={() => { setView('month'); calendarRef.current?.scrollIntoView({ behavior: 'smooth' }); }} />
           </div>
         </main>
       </div>
