@@ -83,7 +83,7 @@ export function Calendar({ posts, date, onDate, onOpen, onCompose }: { posts: Po
           })}
         </div>
         {today.length ? (
-          <ul className="space-y-2"><AnimatePresence initial={false} mode="popLayout">{today.map((p, i) => <PostRow key={p.id} post={p} index={i} onOpen={onOpen} />)}</AnimatePresence></ul>
+          <ul className="max-h-48 space-y-2 overflow-y-auto pr-1"><AnimatePresence initial={false} mode="popLayout">{today.map((p, i) => <PostRow key={p.id} post={p} index={i} onOpen={onOpen} />)}</AnimatePresence></ul>
         ) : (
           <p className="text-sm text-muted-foreground">No posts scheduled for this day.</p>
         )}

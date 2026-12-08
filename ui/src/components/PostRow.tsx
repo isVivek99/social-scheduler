@@ -13,13 +13,13 @@ export function PostRow({ post, index, showDate, onOpen }: { post: Post; index: 
       exit={{ opacity: 0, scale: 0.97 }}
       className="rounded-lg border"
     >
-      <button type="button" onClick={() => onOpen(post)} className="block w-full rounded-lg p-3 text-left outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring">
+      <button type="button" onClick={() => onOpen(post)} className="block w-full rounded-lg px-3 py-2 text-left outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring">
       <div className="text-xs text-muted-foreground">
         {showDate ? when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' : ''}
         {when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
       </div>
-      <div className="mt-0.5 font-medium">{post.title}</div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-0.5 truncate text-sm font-medium" title={post.title}>{post.title}</div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
         {post.deliveries.some((d) => isTrial(post, d.platform)) && <Badge tone="trial">🧪 Trial reel · non-followers first</Badge>}
         {post.deliveries.map((d) => {
           const { label, tone } = stageInfo(d.stage);

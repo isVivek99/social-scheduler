@@ -23,7 +23,7 @@ export function Upcoming({ posts, onOpen }: { posts: Post[]; onOpen: (p: Post) =
       </CardHeader>
       <CardContent>
         {list.length ? (
-          <ul className="max-h-60 space-y-2 overflow-y-auto pr-1"><AnimatePresence initial={false}>{list.map((p, i) => <PostRow key={p.id} post={p} index={i} showDate onOpen={onOpen} />)}</AnimatePresence></ul>
+          <ul className="max-h-64 space-y-2 overflow-y-auto pr-1"><AnimatePresence initial={false}>{list.map((p, i) => <PostRow key={p.id} post={p} index={i} showDate onOpen={onOpen} />)}</AnimatePresence></ul>
         ) : (
           <p className="text-sm text-muted-foreground">{tab === 'upcoming' ? 'Nothing waiting to publish.' : 'Nothing published yet.'}</p>
         )}
