@@ -170,7 +170,11 @@ async function manage(request, env, id) {
   const post = await env.DB.prepare('SELECT video,cover FROM posts WHERE id=?').bind(id).first();
   check(post, 'Post not found.');
   const rows = (
-    await env.DB.prepare('SELECT stage,lease FROM deliveries WHERE post_id=?').bind(id).all()
+    await env.DB.prepare(
+      "SELECT platform,stage,lease,lease_until,json_extract(state,'$.id') AS ref FROM deliveries WHERE post_id=?",
+    )
+      .bind(id)
+      .all()
   ).results;
   if (request.method === 'POST') {
     // Fresh start: a stale provider session or container could duplicate or never finish.
@@ -182,10 +186,16 @@ async function manage(request, env, id) {
       .run();
     return { id };
   }
+  // YouTube uploads ahead of time, so its uploading/scheduled stages still count as not published.
+  const waiting = (x) =>
+    x.stage === 'queued' || (x.platform === 'youtube' && ['uploading', 'youtube_scheduled'].includes(x.stage));
   check(
-    rows.every((x) => x.stage === 'queued' && !x.lease),
-    'Only posts that have not started publishing can be changed.',
+    rows.every((x) => waiting(x) && !(x.lease && x.lease_until > Date.now())),
+    'Only posts that have not published yet can be changed. If one is uploading, try again in a minute.',
   );
+  // An uploaded YouTube video keeps its own publish time; we can't change or delete it with the upload scope.
+  const ref = rows.find((x) => x.platform === 'youtube' && x.ref)?.ref;
+  const studio = ref ? 'https://studio.youtube.com/video/' + ref + '/edit' : undefined;
   if (request.method === 'PATCH') {
     const when = Date.parse((await request.json()).scheduled);
     check(Number.isFinite(when) && when >= Date.now() - 60000, 'Choose a future publish time.');
@@ -194,15 +204,19 @@ async function manage(request, env, id) {
       env.DB.prepare(
         "UPDATE deliveries SET next_run=CASE platform WHEN 'youtube' THEN next_run ELSE ? END WHERE post_id=?",
       ).bind(when, id),
+      // A half-finished YouTube upload already carries the old time: start it again with the new one.
+      env.DB.prepare(
+        "UPDATE deliveries SET stage='queued',state='{}',next_run=? WHERE post_id=? AND platform='youtube' AND stage='uploading'",
+      ).bind(Date.now(), id),
     ]);
-    return { id };
+    return { id, studio };
   }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM deliveries WHERE post_id=?').bind(id),
     env.DB.prepare('DELETE FROM posts WHERE id=?').bind(id),
   ]);
   await env.MEDIA.delete([post.video, post.cover].filter(Boolean));
-  return { id };
+  return { id, studio };
 }
 
 export default {

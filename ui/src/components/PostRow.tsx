@@ -38,6 +38,15 @@ export function PostRow({ post, index, showDate, onOpen }: { post: Post; index: 
           );
         })}
       </div>
+      {post.deliveries.some((d) => d.url) && (
+        <div className="flex flex-wrap gap-3 px-3 pb-2 text-xs">
+          {post.deliveries.map((d) => d.url && (
+            <a key={d.platform} href={d.url} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+              Open on {platformNames[d.platform] ?? d.platform} ↗
+            </a>
+          ))}
+        </div>
+      )}
       {post.deliveries.map((d) => d.error && (
         <p key={d.platform} className="mt-2 text-xs text-red-400">
           {platformNames[d.platform] ?? d.platform}: {d.error}

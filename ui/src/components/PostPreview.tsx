@@ -15,11 +15,14 @@ const localInput = (iso: string) => {
 export function PostPreview({ post, onClose, onChanged }: { post: Post | null; onClose: () => void; onChanged: () => void }) {
   const [when, setWhen] = useState('');
   const [busy, setBusy] = useState(false);
-  const act = async (url: string, method: string, body: unknown, done: string, close = false) => {
+  const act = async (url: string, method: string, body: unknown, done: string, close = false, studioNote = '') => {
     setBusy(true);
     try {
-      await api(url, method, body);
-      toast.success(done);
+      const r = await api<{ studio?: string }>(url, method, body);
+      if (r.studio && studioNote) {
+        const link = r.studio;
+        toast.warning(done + '. ' + studioNote, { duration: 20000, action: { label: 'YouTube Studio ↗', onClick: () => window.open(link, '_blank', 'noreferrer') } });
+      } else toast.success(done);
       setWhen('');
       if (close) onClose();
       await onChanged();
@@ -29,7 +32,8 @@ export function PostPreview({ post, onClose, onChanged }: { post: Post | null; o
       setBusy(false);
     }
   };
-  const queued = !!post && post.deliveries.every((d) => d.stage === 'queued');
+  // Matches the server: YouTube uploads early, so its uploading/scheduled stages are still changeable.
+  const queued = !!post && post.deliveries.every((d) => d.stage === 'queued' || (d.platform === 'youtube' && ['uploading', 'youtube_scheduled'].includes(d.stage)));
   const stuck = !!post && post.deliveries.some((d) => d.stage === 'attention');
   return (
     <Dialog open={!!post} onOpenChange={(o) => { if (!o) { setWhen(''); onClose(); } }}>
@@ -73,8 +77,8 @@ export function PostPreview({ post, onClose, onChanged }: { post: Post | null; o
             {queued && (
               <div className="flex flex-wrap items-center gap-2">
                 <Input type="datetime-local" className="w-auto" aria-label="New publish time" value={when || localInput(post.scheduled)} onChange={(e) => setWhen(e.target.value)} />
-                <Button variant="outline" disabled={busy} onClick={() => act(`/api/posts/${post.id}`, 'PATCH', { scheduled: new Date(when || post.scheduled).toISOString() }, 'Rescheduled')}>Reschedule</Button>
-                <Button variant="outline" disabled={busy} onClick={() => confirm('Cancel this post and delete its media?') && act(`/api/posts/${post.id}`, 'DELETE', undefined, 'Post cancelled', true)}>Cancel post</Button>
+                <Button variant="outline" disabled={busy} onClick={() => act(`/api/posts/${post.id}`, 'PATCH', { scheduled: new Date(when || post.scheduled).toISOString() }, 'Rescheduled', false, 'YouTube already has this video with the old time. Change it there too')}>Reschedule</Button>
+                <Button variant="outline" disabled={busy} onClick={() => confirm('Cancel this post and delete its media?') && act(`/api/posts/${post.id}`, 'DELETE', undefined, 'Post cancelled', true, 'The video is still scheduled on YouTube. Delete it there')}>Cancel post</Button>
               </div>
             )}
             {post.caption && <p className="whitespace-pre-wrap text-sm">{post.caption}</p>}

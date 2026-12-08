@@ -91,14 +91,15 @@ export default function App() {
             config={config}
             second={second}
             day={day}
+            taken={visible.filter((p) => p.deliveries.some((d) => d.stage !== 'attention')).map((p) => p.scheduled)}
             onScheduled={(when) => {
               setDate(when);
               refresh();
             }}
           />
           <div className="space-y-6">
-            <Upcoming posts={visible} onOpen={setOpen} />
             <Calendar posts={visible} date={date} onDate={setDate} onOpen={setOpen} onCompose={setDay} />
+            <Upcoming posts={visible} onOpen={setOpen} />
           </div>
         </main>
       </div>

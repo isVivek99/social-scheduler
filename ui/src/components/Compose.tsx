@@ -12,24 +12,43 @@ import { api, mimeFor, platformNames, uploadFile, type Config } from '@/lib/api'
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const localDate = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-const inOneHour = () => localDate(new Date(Date.now() + 3600000));
+const at7 = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 19);
+// Posts usually go out at 7pm: today's if it is still ahead, else tomorrow's.
+const next7 = () => { const d = at7(new Date()); return d > new Date() ? d : at7(new Date(Date.now() + 86400000)); };
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const read = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? '') ?? fallback; } catch { return fallback; } };
+const destKey = (second: boolean) => (second ? 'destinations2' : 'destinations');
+const destDefault = (second: boolean) => read<string[]>(destKey(second), second ? ['instagram'] : ['facebook']);
+type Draft = { title: string; caption: string; description: string; tags: string; trial: '' | 'SS_PERFORMANCE' | 'MANUAL'; scheduled: string };
+const blank = (): Draft => ({ title: '', caption: '', description: '', tags: '', trial: '', scheduled: localDate(next7()) });
+const loadDraft = (): Draft => { const d = { ...blank(), ...read<Partial<Draft>>('draft', {}) }; return new Date(d.scheduled) > new Date() ? d : { ...d, scheduled: blank().scheduled }; };
 const size = (n: number) => (n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB');
 
-export function Compose({ config, second, onScheduled, day }: { config: Config | null; second: boolean; onScheduled: (when: Date) => void; day: Date | null }) {
-  const [platforms, setPlatforms] = useState(['facebook']);
+export function Compose({ config, second, onScheduled, day, taken }: { config: Config | null; second: boolean; onScheduled: (when: Date) => void; day: Date | null; taken: string[] }) {
+  const draft = useRef(loadDraft()).current;
+  const [platforms, setPlatforms] = useState(() => destDefault(second));
   const [video, setVideo] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
-  const [title, setTitle] = useState('');
-  const [caption, setCaption] = useState('');
-  const [description, setDescription] = useState('');
-  const [tags, setTags] = useState('');
-  const [trial, setTrial] = useState<'' | 'SS_PERFORMANCE' | 'MANUAL'>('');
-  const [scheduled, setScheduled] = useState(inOneHour);
+  const [title, setTitle] = useState(draft.title);
+  const [caption, setCaption] = useState(draft.caption);
+  const [description, setDescription] = useState(draft.description);
+  const [tags, setTags] = useState(draft.tags);
+  const [trial, setTrial] = useState<Draft['trial']>(draft.trial);
+  const [scheduled, setScheduled] = useState(draft.scheduled);
+  // The text fields survive a refresh; the video has to be chosen again.
+  useEffect(() => {
+    localStorage.setItem('draft', JSON.stringify({ title, caption, description, tags, trial, scheduled }));
+  }, [title, caption, description, tags, trial, scheduled]);
   useEffect(() => {
     if (!day) return;
-    const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9); // 9am; today or past falls back to +1h
-    setScheduled(d > new Date() ? localDate(d) : inOneHour());
+    const d = at7(day); // 7pm that day; today or past falls back to the next 7pm
+    setScheduled(localDate(d > new Date() ? d : next7()));
   }, [day]);
+  const nextFree = () => {
+    let d = next7();
+    for (let i = 0; i < 366 && taken.some((t) => sameDay(new Date(t), d)); i++) d = at7(new Date(d.getTime() + 86400000));
+    setScheduled(localDate(d));
+  };
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [drag, setDrag] = useState(false);
@@ -52,9 +71,13 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
   }, [cover]);
 
   const allowed = (p: string) => !!config && (config.preview || config.connected.includes(second ? p + '2' : p));
-  // The second account only has Instagram; each switch resets the ticked destinations.
-  useEffect(() => setPlatforms(second ? ['instagram'] : ['facebook']), [second]);
-  const toggle = (p: string, on: boolean) => setPlatforms((c) => (on ? [...c, p] : c.filter((x) => x !== p)));
+  // Each account remembers its own ticked destinations (saved on click, so a switch never overwrites them).
+  useEffect(() => setPlatforms(destDefault(second)), [second]);
+  const toggle = (p: string, on: boolean) => setPlatforms((c) => {
+    const next = on ? [...c, p] : c.filter((x) => x !== p);
+    localStorage.setItem(destKey(second), JSON.stringify(next));
+    return next;
+  });
   const youtube = platforms.includes('youtube');
   const social = platforms.some((p) => p !== 'youtube');
 
@@ -79,8 +102,9 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
       await api('/api/posts', 'POST', { id: id.current, platforms: platforms.map((p) => (second ? p + '2' : p)), scheduled: when.toISOString(), title, caption, description, tags, video: v, cover: c, trial: platforms.includes('instagram') && trial ? trial : undefined });
       id.current = crypto.randomUUID();
       toast.success('Post added to the calendar');
-      setVideo(null); setCover(null); setTitle(''); setCaption(''); setDescription(''); setTags(''); setTrial('');
-      setPlatforms(second ? ['instagram'] : ['facebook']); setScheduled(inOneHour());
+      const b = blank();
+      setVideo(null); setCover(null); setTitle(b.title); setCaption(b.caption); setDescription(b.description); setTags(b.tags); setTrial(b.trial);
+      setScheduled(b.scheduled);
       onScheduled(when);
     } catch (err) {
       toast.error((err as Error).message);
@@ -208,7 +232,10 @@ export function Compose({ config, second, onScheduled, day }: { config: Config |
 
             <div className="space-y-2">
               <Label htmlFor="when">Publish at <span className="text-muted-foreground">({zone})</span></Label>
-              <Input id="when" type="datetime-local" required value={scheduled} onChange={(e) => setScheduled(e.target.value)} />
+              <div className="flex gap-2">
+                <Input id="when" type="datetime-local" required value={scheduled} onChange={(e) => setScheduled(e.target.value)} />
+                <Button type="button" variant="outline" onClick={nextFree} title="The next day with nothing scheduled on this account, at 7pm">Next free 7pm</Button>
+              </div>
             </div>
           </fieldset>
 

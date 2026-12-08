@@ -350,3 +350,23 @@ test('trial reels: validated, and only trial posts send trial_params to Instagra
   post.trial = 'SOMETIMES';
   assert.equal((await worker.fetch(request('/api/posts', 'POST', post), env)).status, 400);
 });
+
+test('posts with YouTube can be rescheduled or cancelled until they publish', async () => {
+  const { env, post } = fixture();
+  post.platforms = ['instagram', 'youtube'];
+  await worker.fetch(request('/api/posts', 'POST', post), env);
+  const url = '/api/posts/' + post.id;
+  const next = new Date(Date.now() + 7200000).toISOString();
+  // mid-upload: refused while a run holds it, then restarted with the new time
+  env.DB.prepare("UPDATE deliveries SET stage='uploading',state='{\"session\":\"s\"}',lease='l',lease_until=? WHERE platform='youtube'").bind(Date.now() + 60000).run();
+  assert.equal((await worker.fetch(request(url, 'PATCH', { scheduled: next }), env)).status, 400);
+  env.DB.prepare("UPDATE deliveries SET lease=NULL,lease_until=NULL").run();
+  const moved = await (await worker.fetch(request(url, 'PATCH', { scheduled: next }), env)).json();
+  assert.equal(moved.studio, undefined);
+  assert.deepEqual({ ...env.DB.prepare("SELECT stage,state FROM deliveries WHERE platform='youtube'").first() }, { stage: 'queued', state: '{}' });
+  // uploaded: allowed, and the answer points to YouTube Studio
+  env.DB.prepare("UPDATE deliveries SET stage='youtube_scheduled',state='{\"id\":\"VID\"}' WHERE platform='youtube'").run();
+  const gone = await (await worker.fetch(request(url, 'DELETE'), env)).json();
+  assert.equal(gone.studio, 'https://studio.youtube.com/video/VID/edit');
+  assert.equal(env.DB.prepare('SELECT count(*) n FROM deliveries').first().n, 0);
+});
