@@ -1,18 +1,19 @@
 import { PlatformIcon } from '@/components/PlatformIcon';
+import { PlatformPreview } from '@/components/PlatformPreview';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { api, platformNames, stageInfo, type Post, isTrial } from '@/lib/api';
+import { api, platformNames, stageInfo, type Account, type Post, isTrial } from '@/lib/api';
 
 const localInput = (iso: string) => {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-export function PostPreview({ post, onClose, onChanged }: { post: Post | null; onClose: () => void; onChanged: () => void }) {
+export function PostPreview({ post, onClose, onChanged, accounts }: { post: Post | null; onClose: () => void; onChanged: () => void; accounts: Account[] }) {
   const [when, setWhen] = useState('');
   const [busy, setBusy] = useState(false);
   const act = async (url: string, method: string, body: unknown, done: string, close = false, studioNote = '') => {
@@ -33,6 +34,8 @@ export function PostPreview({ post, onClose, onChanged }: { post: Post | null; o
     }
   };
   // Matches the server: YouTube uploads early, so its uploading/scheduled stages are still changeable.
+  const second = !!post?.deliveries.some((d) => d.platform.endsWith('2'));
+  const who = accounts.find((a) => a.platform === (second ? 'instagram2' : 'instagram'));
   const queued = !!post && post.deliveries.every((d) => d.stage === 'queued' || (d.platform === 'youtube' && ['uploading', 'youtube_scheduled'].includes(d.stage)));
   const stuck = !!post && post.deliveries.some((d) => d.stage === 'attention');
   return (
@@ -41,12 +44,14 @@ export function PostPreview({ post, onClose, onChanged }: { post: Post | null; o
         {post && (
           <div className="space-y-3">
             {post.media ? (
-              <video
-                controls
-                preload="metadata"
-                poster={post.cover ? `/api/media/${post.id}/cover` : undefined}
-                src={`/api/media/${post.id}/video`}
-                className="max-h-[60vh] w-full rounded-lg bg-black"
+              <PlatformPreview
+                platforms={[...new Set(post.deliveries.map((d) => d.platform.replace(/2$/, '')))]}
+                video={`/api/media/${post.id}/video`}
+                cover={post.cover ? `/api/media/${post.id}/cover` : undefined}
+                caption={post.caption}
+                title={post.title}
+                name={who?.username ?? (second ? 'vivek_l99' : 'skipthesub')}
+                picture={who?.picture}
               />
             ) : (
               <p className="text-sm text-muted-foreground">The video was removed from storage after publishing.</p>

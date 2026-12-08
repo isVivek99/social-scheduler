@@ -108,7 +108,7 @@ export default function App() {
           </div>
         </main>
       </div>
-      <PostPreview post={open ? (posts.find((p) => p.id === open.id) ?? null) : null} onClose={() => setOpen(null)} onChanged={refresh} />
+      <PostPreview accounts={accounts} post={open ? (posts.find((p) => p.id === open.id) ?? null) : null} onClose={() => setOpen(null)} onChanged={refresh} />
       <Toaster theme="dark" />
     </MotionConfig>
   );
