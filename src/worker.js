@@ -166,7 +166,7 @@ async function schedule(request, env) {
   return { id: p.id };
 }
 
-async function manage(request, env, id) {
+async function manage(request, env, id, sub) {
   const post = await env.DB.prepare('SELECT video,cover FROM posts WHERE id=?').bind(id).first();
   check(post, 'Post not found.');
   const rows = (
@@ -176,6 +176,15 @@ async function manage(request, env, id) {
       .bind(id)
       .all()
   ).results;
+  if (sub === '/failed') {
+    // Drop only the failed deliveries; published ones stay, and the cron frees the media once the rest publish.
+    await env.DB.prepare("DELETE FROM deliveries WHERE post_id=? AND stage='attention'").bind(id).run();
+    if (rows.every((x) => x.stage === 'attention')) {
+      await env.DB.prepare('DELETE FROM posts WHERE id=?').bind(id).run();
+      await env.MEDIA.delete([post.video, post.cover].filter(Boolean));
+    }
+    return { id };
+  }
   if (request.method === 'POST') {
     // Fresh start: a stale provider session or container could duplicate or never finish.
     await env.DB.prepare(
@@ -259,13 +268,13 @@ export default {
           ).all()
         ).results;
       } else if (
-        (m2 = url.pathname.match(new RegExp('^/api/posts/(' + uuid + ')(/retry)?$')))
+        (m2 = url.pathname.match(new RegExp('^/api/posts/(' + uuid + ')(/retry|/failed)?$')))
       ) {
-        const ok = m2[2]
-          ? request.method === 'POST'
+        const ok = m2[2] === '/retry' ? request.method === 'POST'
+          : m2[2] === '/failed' ? request.method === 'DELETE'
           : ['PATCH', 'DELETE'].includes(request.method);
         if (!ok) return new Response('Unknown endpoint', { status: 404 });
-        data = await manage(request, env, m2[1]);
+        data = await manage(request, env, m2[1], m2[2]);
       } else if (url.pathname === '/api/config' && request.method === 'GET') {
         data = {
           preview: env.LOCAL_PREVIEW === '1',

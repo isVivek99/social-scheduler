@@ -97,7 +97,10 @@ export function PostPreview({ post, onClose, onChanged, accounts }: { post: Post
               </div>
             )}
             {stuck && (
-              <Button disabled={busy} onClick={() => act(`/api/posts/${post.id}/retry`, 'POST', undefined, 'Retry queued')}>Retry</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={busy} onClick={() => act(`/api/posts/${post.id}/retry`, 'POST', undefined, 'Retry queued')}>Retry</Button>
+                <Button variant="outline" disabled={busy} onClick={() => confirm('Remove the failed destinations from this post? Published ones stay.') && act(`/api/posts/${post.id}/failed`, 'DELETE', undefined, 'Failed destinations removed', true)}>Remove failed</Button>
+              </div>
             )}
             {queued && (
               <div className="flex flex-wrap items-center gap-2">

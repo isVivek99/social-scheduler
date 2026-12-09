@@ -328,6 +328,22 @@ test('retry, reschedule and cancel only touch the right deliveries', async () =>
   assert.equal((await worker.fetch(request(url, 'DELETE'), env)).status, 400);
 });
 
+test('remove failed drops only failed deliveries, and the post once nothing else is left', async () => {
+  const { env, post, removed } = fixture();
+  await worker.fetch(request('/api/posts', 'POST', post), env);
+  const url = '/api/posts/' + post.id + '/failed';
+  const count = (t) => env.DB.prepare('SELECT count(*) n FROM ' + t).first().n;
+  const total = count('deliveries');
+  env.DB.prepare("UPDATE deliveries SET stage='published' WHERE platform='youtube'").run();
+  env.DB.prepare("UPDATE deliveries SET stage='attention' WHERE platform='facebook'").run();
+  assert.equal((await worker.fetch(request(url, 'DELETE'), env)).status, 200);
+  assert.deepEqual([count('posts'), count('deliveries'), removed.length], [1, total - 1, 0]);
+  env.DB.prepare("UPDATE deliveries SET stage='attention'").run();
+  assert.equal((await worker.fetch(request(url, 'DELETE'), env)).status, 200);
+  assert.deepEqual([count('posts'), count('deliveries'), removed], [0, 0, [post.video]]);
+  assert.equal((await worker.fetch(request(url, 'POST'), env)).status, 404);
+});
+
 test('trial reels: validated, and only trial posts send trial_params to Instagram', async (t) => {
   const bodies = [];
   for (const trial of ['MANUAL', undefined]) {
